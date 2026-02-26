@@ -279,6 +279,26 @@ app.post('/api/emails/reset', (req, res) => {
   res.json(calculateStatus(record));
 });
 
+// PATCH update email settings (cooldown, tier, dailyLimit)
+app.patch('/api/emails/settings', (req, res) => {
+  const { email, platform, cooldownHours, tier, dailyLimit } = req.body;
+  if (!email) return res.status(400).json({ error: 'Email is required' });
+
+  const plat = platform || 'antigravity';
+  const data = loadData();
+  const record = data.emails.find(
+    (e) => e.email.toLowerCase() === email.trim().toLowerCase() && e.platform === plat
+  );
+  if (!record) return res.status(404).json({ error: 'Email not found' });
+
+  if (cooldownHours !== undefined && cooldownHours > 0) record.cooldownHours = Number(cooldownHours);
+  if (tier === 'free' || tier === 'pro') record.tier = tier;
+  if (dailyLimit !== undefined && dailyLimit > 0) record.dailyLimit = Number(dailyLimit);
+
+  saveData(data);
+  res.json(calculateStatus(record));
+});
+
 // DELETE
 app.delete('/api/emails/:platform/:email', (req, res) => {
   const emailParam = decodeURIComponent(req.params.email).toLowerCase();

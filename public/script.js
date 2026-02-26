@@ -108,6 +108,12 @@ function createCard(data) {
         ${!isAvailable ? `<button class="btn-reset" onclick="resetEmail('${escapedEmail}', '${data.platform}')" title="Reset timer">
           ↺ Reset
         </button>` : ''}
+        <button class="btn-edit" onclick="toggleEdit('${id}')" title="Edit settings">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+          </svg>
+        </button>
         <button class="btn-delete" onclick="deleteEmail('${escapedEmail}', '${data.platform}')" title="Remove email">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
@@ -147,6 +153,30 @@ function createCard(data) {
       <span class="usage-stat">Cooldown: <strong>${data.cooldownHours}h</strong></span>
       <span class="usage-stat">Used Today: <strong>${data.usesToday}</strong></span>
       <span class="usage-stat">Daily Limit: <strong>${data.dailyLimit}</strong></span>
+    </div>
+
+    <div class="edit-panel" id="edit-${id}" hidden>
+      <div class="edit-panel-title">⚙️ Settings</div>
+      <div class="edit-fields">
+        <div class="edit-field">
+          <label>Cooldown (hours)</label>
+          <input type="number" id="edit-cooldown-${id}" value="${data.cooldownHours}" min="1" max="168" step="0.5">
+        </div>
+        <div class="edit-field">
+          <label>Tier</label>
+          <select id="edit-tier-${id}">
+            <option value="free" ${data.tier === 'free' ? 'selected' : ''}>Free</option>
+            <option value="pro" ${data.tier === 'pro' ? 'selected' : ''}>Pro</option>
+          </select>
+        </div>
+        <div class="edit-field">
+          <label>Daily Limit</label>
+          <input type="number" id="edit-limit-${id}" value="${data.dailyLimit}" min="1" max="999">
+        </div>
+      </div>
+      <button class="btn-save-settings" onclick="saveSettings('${escapedEmail}', '${data.platform}', '${id}')">
+        💾 Save
+      </button>
     </div>
   `;
 
@@ -314,6 +344,41 @@ addEmailForm.addEventListener('submit', async (e) => {
     formError.hidden = false;
   }
 });
+
+// ===========================
+// Toggle Edit Panel
+// ===========================
+function toggleEdit(id) {
+  const panel = document.getElementById(`edit-${id}`);
+  if (panel) panel.hidden = !panel.hidden;
+}
+
+// ===========================
+// Save Settings
+// ===========================
+async function saveSettings(email, platform, id) {
+  const cooldownHours = parseFloat(document.getElementById(`edit-cooldown-${id}`).value);
+  const tier = document.getElementById(`edit-tier-${id}`).value;
+  const dailyLimit = parseInt(document.getElementById(`edit-limit-${id}`).value);
+
+  try {
+    const res = await fetch('/api/emails/settings', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, platform, cooldownHours, tier, dailyLimit })
+    });
+
+    if (!res.ok) {
+      const err = await res.json();
+      alert(err.error || 'Failed to save');
+      return;
+    }
+
+    loadDashboard();
+  } catch (err) {
+    alert('Connection error.');
+  }
+}
 
 // ===========================
 // Utility

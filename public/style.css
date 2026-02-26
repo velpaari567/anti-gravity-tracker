@@ -690,6 +690,105 @@ body::before {
   transform: translateY(-1px);
 }
 
+.btn-edit {
+  display: flex;
+  align-items: center;
+  padding: 7px 10px;
+  background: rgba(167, 139, 250, 0.06);
+  border: 1px solid rgba(167, 139, 250, 0.15);
+  border-radius: var(--radius-sm);
+  color: var(--accent-purple);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  opacity: 0.5;
+}
+
+.btn-edit:hover {
+  opacity: 1;
+  background: rgba(167, 139, 250, 0.15);
+}
+
+/* Edit Panel */
+.edit-panel {
+  margin-top: 12px;
+  padding: 14px;
+  background: rgba(167, 139, 250, 0.04);
+  border: 1px solid rgba(167, 139, 250, 0.12);
+  border-radius: var(--radius-sm);
+  animation: fade-in-up 0.2s ease;
+}
+
+.edit-panel-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--accent-purple);
+  margin-bottom: 10px;
+}
+
+.edit-fields {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.edit-field {
+  flex: 1;
+  min-width: 90px;
+}
+
+.edit-field label {
+  display: block;
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.edit-field input,
+.edit-field select {
+  width: 100%;
+  padding: 8px 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  outline: none;
+  transition: border-color var(--transition-fast);
+}
+
+.edit-field input:focus,
+.edit-field select:focus {
+  border-color: var(--accent-purple);
+}
+
+.edit-field select option {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+.btn-save-settings {
+  margin-top: 10px;
+  padding: 8px 20px;
+  background: var(--gradient-main);
+  border: none;
+  border-radius: 6px;
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.btn-save-settings:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(167, 139, 250, 0.3);
+}
+
 /* Status Row */
 .email-card-status {
   display: flex;
