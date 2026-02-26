@@ -1,0 +1,49 @@
+{
+  "emails": [
+    {
+      "email": "a.b.dworkskk@gmail.com",
+      "tier": "pro",
+      "cooldownHours": 2,
+      "dailyLimit": 50,
+      "lastMarkedUsed": null,
+      "usesToday": 3,
+      "lastResetDate": "2026-02-26"
+    },
+    {
+      "email": "connectwithmreditor@gmail.com",
+      "tier": "pro",
+      "cooldownHours": 2,
+      "dailyLimit": 50,
+      "lastMarkedUsed": null,
+      "usesToday": 0,
+      "lastResetDate": null
+    },
+    {
+      "email": "am451086@gmail.com",
+      "tier": "pro",
+      "cooldownHours": 2,
+      "dailyLimit": 50,
+      "lastMarkedUsed": null,
+      "usesToday": 0,
+      "lastResetDate": null
+    },
+    {
+      "email": "tempomailis001@gmail.com",
+      "tier": "free",
+      "cooldownHours": 8,
+      "dailyLimit": 5,
+      "lastMarkedUsed": null,
+      "usesToday": 0,
+      "lastResetDate": null
+    },
+    {
+      "email": "aiworkflowabd@gmail.com",
+      "tier": "free",
+      "cooldownHours": 8,
+      "dailyLimit": 5,
+      "lastMarkedUsed": null,
+      "usesToday": 0,
+      "lastResetDate": null
+    }
+  ]
+}

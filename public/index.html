@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Anti-Gravity | Cloud Opus Tracker</title>
+  <meta name="description" content="Track your Cloud Opus 4.6 Thinking availability across all your emails.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+  <!-- Animated background particles -->
+  <div class="bg-particles">
+    <div class="particle"></div>
+    <div class="particle"></div>
+    <div class="particle"></div>
+    <div class="particle"></div>
+    <div class="particle"></div>
+    <div class="particle"></div>
+  </div>
+
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="logo">
+        <div class="logo-icon">
+          <svg width="36" height="36" viewBox="0 0 32 32" fill="none">
+            <circle cx="16" cy="16" r="14" stroke="url(#grad)" stroke-width="2.5" />
+            <path d="M16 6 L22 14 L16 12 L10 14 Z" fill="url(#grad)" />
+            <path d="M16 26 L10 18 L16 20 L22 18 Z" fill="url(#grad)" opacity="0.6" />
+            <defs>
+              <linearGradient id="grad" x1="0" y1="0" x2="32" y2="32">
+                <stop offset="0%" stop-color="#a78bfa" />
+                <stop offset="100%" stop-color="#06b6d4" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="logo-text">
+          <h1>Anti-Gravity</h1>
+          <span class="logo-subtitle">Cloud Opus 4.6 Thinking Tracker</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- How to Use Guide -->
+    <div class="guide-card">
+      <button class="guide-toggle" id="guideToggle"
+        onclick="document.getElementById('guideContent').classList.toggle('open'); this.classList.toggle('open')">
+        <span>📖 How to Use This Tracker</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+      <div class="guide-content" id="guideContent">
+        <div class="guide-steps">
+          <div class="guide-step">
+            <span class="step-num">1</span>
+            <div>
+              <strong>Use Cloud Opus normally</strong>
+              <p>Open Anti-Gravity and use Cloud Opus 4.6 Thinking with any of your emails as usual.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="step-num">2</span>
+            <div>
+              <strong>Wait for the limit popup</strong>
+              <p>Keep using until you see the popup: <em>"Your free daily limit has been reached"</em> or <em>"Opus is
+                  temporarily unavailable"</em>.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="step-num">3</span>
+            <div>
+              <strong>Click "I Used It" here</strong>
+              <p>Come to this website and click the <strong>"I Used It"</strong> button on that email. The cooldown
+                timer starts immediately.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="step-num">4</span>
+            <div>
+              <strong>Check back anytime</strong>
+              <p>Visit this page anytime to see how long until each email is available again. Timers persist even after
+                closing the browser.</p>
+            </div>
+          </div>
+        </div>
+        <div class="guide-tip">
+          💡 <strong>Tip:</strong> Clicked "I Used It" by mistake? Use the <strong>↺ Reset</strong> button to cancel the
+          timer.
+        </div>
+      </div>
+    </div>
+
+
+    <!-- Add Email Section -->
+    <div class="add-email-card">
+      <form id="addEmailForm" class="add-email-form">
+        <div class="input-wrapper">
+          <div class="input-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="4" width="20" height="16" rx="2" />
+              <path d="M22 4L12 13L2 4" />
+            </svg>
+          </div>
+          <input type="email" id="emailInput" placeholder="Enter email address" required autocomplete="email">
+        </div>
+        <select id="tierSelect">
+          <option value="free">Free Tier</option>
+          <option value="pro">Pro</option>
+        </select>
+        <button type="submit" id="addBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>Add Email</span>
+        </button>
+      </form>
+      <div id="formError" class="form-error" hidden></div>
+    </div>
+
+    <!-- Email Dashboard -->
+    <div id="dashboard" class="dashboard">
+      <div class="dashboard-loading" id="dashboardLoading">
+        <div class="spinner-large"></div>
+        <p>Loading your emails...</p>
+      </div>
+      <!-- Email cards will be rendered here by JS -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="empty-state" hidden>
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"
+        opacity="0.3">
+        <rect x="2" y="4" width="20" height="16" rx="2" />
+        <path d="M22 4L12 13L2 4" />
+      </svg>
+      <p>No emails added yet.</p>
+      <span>Add your first email above to start tracking.</span>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <p>Built for Anti-Gravity Users &bull; Cloud Opus 4.6 Tracker</p>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+
+</html>
