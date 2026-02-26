@@ -1,12 +1,11 @@
 require('dotenv').config();
 const express = require('express');
-const fs = require('fs');
 const path = require('path');
 const https = require('https');
+const { MongoClient } = require('mongodb');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const DATA_FILE = path.join(__dirname, 'emails.json');
 
 // ===========================
 // Telegram Bot Config
@@ -27,17 +26,50 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ===========================
+// MongoDB Connection
+// ===========================
+const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017';
+const DB_NAME = 'antigravity_tracker';
+const COLLECTION = 'emails';
+
+let db;
+let emailsCol;
+
+async function connectDB() {
+  const client = new MongoClient(MONGO_URI);
+  await client.connect();
+  db = client.db(DB_NAME);
+  emailsCol = db.collection(COLLECTION);
+
+  // Check if collection is empty — seed with defaults
+  const count = await emailsCol.countDocuments();
+  if (count === 0) {
+    console.log('  📋 Seeding default emails...');
+    await seedDefaults();
+  }
+
+  console.log('  ✅ MongoDB connected');
+}
+
+async function seedDefaults() {
+  const defaults = [
+    { email: 'a.b.dworkskk@gmail.com', platform: 'antigravity', tier: 'pro', cooldownHours: 2, dailyLimit: 50, lastMarkedUsed: null, usesToday: 0, lastResetDate: null },
+    { email: 'connectwithmreditor@gmail.com', platform: 'antigravity', tier: 'pro', cooldownHours: 2, dailyLimit: 50, lastMarkedUsed: null, usesToday: 0, lastResetDate: null },
+    { email: 'am451086@gmail.com', platform: 'antigravity', tier: 'pro', cooldownHours: 2, dailyLimit: 50, lastMarkedUsed: null, usesToday: 0, lastResetDate: null },
+    { email: 'tempomailis001@gmail.com', platform: 'antigravity', tier: 'free', cooldownHours: 8, dailyLimit: 5, lastMarkedUsed: null, usesToday: 0, lastResetDate: null },
+    { email: 'aiworkflowabd@gmail.com', platform: 'antigravity', tier: 'free', cooldownHours: 8, dailyLimit: 5, lastMarkedUsed: null, usesToday: 0, lastResetDate: null },
+    { email: 'a.b.dworkskk@gmail.com', platform: 'googleflow', tier: 'pro', cooldownHours: 24, dailyLimit: 50, lastMarkedUsed: null, usesToday: 0, lastResetDate: null },
+    { email: 'connectwithmreditor@gmail.com', platform: 'googleflow', tier: 'pro', cooldownHours: 24, dailyLimit: 50, lastMarkedUsed: null, usesToday: 0, lastResetDate: null },
+    { email: 'am451086@gmail.com', platform: 'googleflow', tier: 'pro', cooldownHours: 24, dailyLimit: 50, lastMarkedUsed: null, usesToday: 0, lastResetDate: null },
+    { email: 'tempomailis001@gmail.com', platform: 'googleflow', tier: 'free', cooldownHours: 24, dailyLimit: 5, lastMarkedUsed: null, usesToday: 0, lastResetDate: null },
+    { email: 'aiworkflowabd@gmail.com', platform: 'googleflow', tier: 'free', cooldownHours: 24, dailyLimit: 5, lastMarkedUsed: null, usesToday: 0, lastResetDate: null }
+  ];
+  await emailsCol.insertMany(defaults);
+}
+
+// ===========================
 // Data Helpers
 // ===========================
-function loadData() {
-  const raw = fs.readFileSync(DATA_FILE, 'utf8');
-  return JSON.parse(raw);
-}
-
-function saveData(data) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf8');
-}
-
 function resetDailyIfNeeded(record) {
   const today = new Date().toISOString().split('T')[0];
   if (record.lastResetDate !== today) {
@@ -98,7 +130,6 @@ function calculateStatus(record) {
   };
 }
 
-// Unique key for notification tracking
 function notifKey(email, platform) {
   return `${platform}::${email}`;
 }
@@ -150,31 +181,33 @@ function sendTelegram(message) {
 // ===========================
 // Background Cooldown Checker
 // ===========================
-function checkCooldowns() {
-  const data = loadData();
+async function checkCooldowns() {
+  try {
+    const records = await emailsCol.find({ lastMarkedUsed: { $ne: null } }).toArray();
 
-  data.emails.forEach((record) => {
-    if (!record.lastMarkedUsed) return;
+    for (const record of records) {
+      const status = calculateStatus(record);
+      const key = notifKey(record.email, record.platform);
 
-    const status = calculateStatus(record);
-    const key = notifKey(record.email, record.platform);
+      if (status.status === 'available' && !notifiedEmails.has(key)) {
+        notifiedEmails.add(key);
 
-    if (status.status === 'available' && !notifiedEmails.has(key)) {
-      notifiedEmails.add(key);
-
-      const tierEmoji = record.tier === 'pro' ? '⭐' : '🆓';
-      const platName = PLATFORM_NAMES[record.platform] || record.platform;
-      sendTelegram(
-        `✅ <b>${platName} Available!</b>\n\n` +
-        `${tierEmoji} <b>${record.email}</b>\n` +
-        `Platform: ${platName}\n` +
-        `Tier: ${record.tier.toUpperCase()}\n\n` +
-        `Ready to use again! 🚀`
-      );
-    } else if (status.status === 'cooldown') {
-      notifiedEmails.delete(key);
+        const tierEmoji = record.tier === 'pro' ? '⭐' : '🆓';
+        const platName = PLATFORM_NAMES[record.platform] || record.platform;
+        sendTelegram(
+          `✅ <b>${platName} Available!</b>\n\n` +
+          `${tierEmoji} <b>${record.email}</b>\n` +
+          `Platform: ${platName}\n` +
+          `Tier: ${record.tier.toUpperCase()}\n\n` +
+          `Ready to use again! 🚀`
+        );
+      } else if (status.status === 'cooldown') {
+        notifiedEmails.delete(key);
+      }
     }
-  });
+  } catch (err) {
+    console.error('  ❌ Cooldown check error:', err.message);
+  }
 }
 
 setInterval(checkCooldowns, 30 * 1000);
@@ -184,152 +217,195 @@ setInterval(checkCooldowns, 30 * 1000);
 // ===========================
 
 // GET emails by platform
-app.get('/api/emails', (req, res) => {
-  const platform = req.query.platform || 'antigravity';
-  const data = loadData();
-  const filtered = data.emails.filter((r) => r.platform === platform);
-  const results = filtered.map((record) => calculateStatus(record));
-  res.json(results);
+app.get('/api/emails', async (req, res) => {
+  try {
+    const platform = req.query.platform || 'antigravity';
+    const records = await emailsCol.find({ platform }).toArray();
+    const results = records.map((r) => calculateStatus(r));
+    res.json(results);
+  } catch (err) {
+    res.status(500).json({ error: 'Database error' });
+  }
 });
 
 // POST add a new email
-app.post('/api/emails', (req, res) => {
-  const { email, tier, platform } = req.body;
-  if (!email || !email.trim()) {
-    return res.status(400).json({ error: 'Email is required' });
+app.post('/api/emails', async (req, res) => {
+  try {
+    const { email, tier, platform } = req.body;
+    if (!email || !email.trim()) {
+      return res.status(400).json({ error: 'Email is required' });
+    }
+
+    const plat = platform || 'antigravity';
+    const exists = await emailsCol.findOne({
+      email: email.trim().toLowerCase(),
+      platform: plat
+    });
+    if (exists) {
+      return res.status(409).json({ error: 'Email already exists for this platform' });
+    }
+
+    const tierValue = tier === 'pro' ? 'pro' : 'free';
+    const newRecord = {
+      email: email.trim().toLowerCase(),
+      platform: plat,
+      tier: tierValue,
+      cooldownHours: tierValue === 'pro' ? 2 : 8,
+      dailyLimit: tierValue === 'pro' ? 50 : 5,
+      lastMarkedUsed: null,
+      usesToday: 0,
+      lastResetDate: null
+    };
+
+    await emailsCol.insertOne(newRecord);
+    res.json(calculateStatus(newRecord));
+  } catch (err) {
+    res.status(500).json({ error: 'Database error' });
   }
-
-  const plat = platform || 'antigravity';
-  const data = loadData();
-  const exists = data.emails.find(
-    (e) => e.email.toLowerCase() === email.trim().toLowerCase() && e.platform === plat
-  );
-  if (exists) {
-    return res.status(409).json({ error: 'Email already exists for this platform' });
-  }
-
-  const tierValue = tier === 'pro' ? 'pro' : 'free';
-  const newRecord = {
-    email: email.trim().toLowerCase(),
-    platform: plat,
-    tier: tierValue,
-    cooldownHours: tierValue === 'pro' ? 2 : 8,
-    dailyLimit: tierValue === 'pro' ? 50 : 5,
-    lastMarkedUsed: null,
-    usesToday: 0,
-    lastResetDate: null
-  };
-
-  data.emails.push(newRecord);
-  saveData(data);
-  res.json(calculateStatus(newRecord));
 });
 
 // POST mark as used
-app.post('/api/emails/mark-used', (req, res) => {
-  const { email, platform } = req.body;
-  if (!email) return res.status(400).json({ error: 'Email is required' });
+app.post('/api/emails/mark-used', async (req, res) => {
+  try {
+    const { email, platform } = req.body;
+    if (!email) return res.status(400).json({ error: 'Email is required' });
 
-  const plat = platform || 'antigravity';
-  const data = loadData();
-  const record = data.emails.find(
-    (e) => e.email.toLowerCase() === email.trim().toLowerCase() && e.platform === plat
-  );
-  if (!record) return res.status(404).json({ error: 'Email not found' });
+    const plat = platform || 'antigravity';
+    const record = await emailsCol.findOne({
+      email: email.trim().toLowerCase(),
+      platform: plat
+    });
+    if (!record) return res.status(404).json({ error: 'Email not found' });
 
-  resetDailyIfNeeded(record);
-  record.lastMarkedUsed = new Date().toISOString();
-  record.usesToday += 1;
-  saveData(data);
+    resetDailyIfNeeded(record);
+    const now = new Date().toISOString();
 
-  const key = notifKey(email.toLowerCase(), plat);
-  notifiedEmails.delete(key);
+    await emailsCol.updateOne(
+      { _id: record._id },
+      { $set: { lastMarkedUsed: now, usesToday: record.usesToday + 1, lastResetDate: record.lastResetDate } }
+    );
 
-  const tierEmoji = record.tier === 'pro' ? '⭐' : '🆓';
-  const platName = PLATFORM_NAMES[plat] || plat;
-  const hours = record.cooldownHours;
-  sendTelegram(
-    `⏳ <b>Cooldown Started</b>\n\n` +
-    `${tierEmoji} <b>${record.email}</b>\n` +
-    `Platform: ${platName}\n` +
-    `Cooldown: ${hours} hours\n` +
-    `Available at: ${new Date(Date.now() + hours * 3600000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST`
-  );
+    record.lastMarkedUsed = now;
+    record.usesToday += 1;
 
-  res.json(calculateStatus(record));
+    const key = notifKey(email.toLowerCase(), plat);
+    notifiedEmails.delete(key);
+
+    const tierEmoji = record.tier === 'pro' ? '⭐' : '🆓';
+    const platName = PLATFORM_NAMES[plat] || plat;
+    const hours = record.cooldownHours;
+    sendTelegram(
+      `⏳ <b>Cooldown Started</b>\n\n` +
+      `${tierEmoji} <b>${record.email}</b>\n` +
+      `Platform: ${platName}\n` +
+      `Cooldown: ${hours} hours\n` +
+      `Available at: ${new Date(Date.now() + hours * 3600000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST`
+    );
+
+    res.json(calculateStatus(record));
+  } catch (err) {
+    res.status(500).json({ error: 'Database error' });
+  }
 });
 
 // POST reset
-app.post('/api/emails/reset', (req, res) => {
-  const { email, platform } = req.body;
-  if (!email) return res.status(400).json({ error: 'Email is required' });
+app.post('/api/emails/reset', async (req, res) => {
+  try {
+    const { email, platform } = req.body;
+    if (!email) return res.status(400).json({ error: 'Email is required' });
 
-  const plat = platform || 'antigravity';
-  const data = loadData();
-  const record = data.emails.find(
-    (e) => e.email.toLowerCase() === email.trim().toLowerCase() && e.platform === plat
-  );
-  if (!record) return res.status(404).json({ error: 'Email not found' });
+    const plat = platform || 'antigravity';
+    const record = await emailsCol.findOne({
+      email: email.trim().toLowerCase(),
+      platform: plat
+    });
+    if (!record) return res.status(404).json({ error: 'Email not found' });
 
-  record.lastMarkedUsed = null;
-  record.usesToday = Math.max(0, record.usesToday - 1);
-  saveData(data);
+    const newUses = Math.max(0, record.usesToday - 1);
+    await emailsCol.updateOne(
+      { _id: record._id },
+      { $set: { lastMarkedUsed: null, usesToday: newUses } }
+    );
 
-  notifiedEmails.delete(notifKey(email.toLowerCase(), plat));
-  res.json(calculateStatus(record));
+    record.lastMarkedUsed = null;
+    record.usesToday = newUses;
+
+    notifiedEmails.delete(notifKey(email.toLowerCase(), plat));
+    res.json(calculateStatus(record));
+  } catch (err) {
+    res.status(500).json({ error: 'Database error' });
+  }
 });
 
-// PATCH update email settings (cooldown, tier, dailyLimit)
-app.patch('/api/emails/settings', (req, res) => {
-  const { email, platform, cooldownHours, tier, dailyLimit } = req.body;
-  if (!email) return res.status(400).json({ error: 'Email is required' });
+// PATCH update email settings
+app.patch('/api/emails/settings', async (req, res) => {
+  try {
+    const { email, platform, cooldownHours, tier, dailyLimit } = req.body;
+    if (!email) return res.status(400).json({ error: 'Email is required' });
 
-  const plat = platform || 'antigravity';
-  const data = loadData();
-  const record = data.emails.find(
-    (e) => e.email.toLowerCase() === email.trim().toLowerCase() && e.platform === plat
-  );
-  if (!record) return res.status(404).json({ error: 'Email not found' });
+    const plat = platform || 'antigravity';
+    const record = await emailsCol.findOne({
+      email: email.trim().toLowerCase(),
+      platform: plat
+    });
+    if (!record) return res.status(404).json({ error: 'Email not found' });
 
-  if (cooldownHours !== undefined && cooldownHours > 0) record.cooldownHours = Number(cooldownHours);
-  if (tier === 'free' || tier === 'pro') record.tier = tier;
-  if (dailyLimit !== undefined && dailyLimit > 0) record.dailyLimit = Number(dailyLimit);
+    const updates = {};
+    if (cooldownHours !== undefined && cooldownHours > 0) updates.cooldownHours = Number(cooldownHours);
+    if (tier === 'free' || tier === 'pro') updates.tier = tier;
+    if (dailyLimit !== undefined && dailyLimit > 0) updates.dailyLimit = Number(dailyLimit);
 
-  saveData(data);
-  res.json(calculateStatus(record));
+    if (Object.keys(updates).length > 0) {
+      await emailsCol.updateOne({ _id: record._id }, { $set: updates });
+      Object.assign(record, updates);
+    }
+
+    res.json(calculateStatus(record));
+  } catch (err) {
+    res.status(500).json({ error: 'Database error' });
+  }
 });
 
 // DELETE
-app.delete('/api/emails/:platform/:email', (req, res) => {
-  const emailParam = decodeURIComponent(req.params.email).toLowerCase();
-  const plat = req.params.platform;
-  const data = loadData();
-  const idx = data.emails.findIndex(
-    (e) => e.email.toLowerCase() === emailParam && e.platform === plat
-  );
-  if (idx === -1) return res.status(404).json({ error: 'Email not found' });
+app.delete('/api/emails/:platform/:email', async (req, res) => {
+  try {
+    const emailParam = decodeURIComponent(req.params.email).toLowerCase();
+    const plat = req.params.platform;
 
-  data.emails.splice(idx, 1);
-  saveData(data);
-  notifiedEmails.delete(notifKey(emailParam, plat));
-  res.json({ success: true });
+    const result = await emailsCol.deleteOne({ email: emailParam, platform: plat });
+    if (result.deletedCount === 0) return res.status(404).json({ error: 'Email not found' });
+
+    notifiedEmails.delete(notifKey(emailParam, plat));
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Database error' });
+  }
 });
 
 // ===========================
 // Start
 // ===========================
-app.listen(PORT, () => {
-  console.log(`\n  ⚡ Anti-Gravity Cloud Opus Tracker`);
-  console.log(`  🌐 Running at http://localhost:${PORT}`);
-  console.log(`  📧 ${loadData().emails.length} email records loaded`);
-  console.log(`  🤖 Telegram notifications active`);
-  console.log(`  🔔 Checking cooldowns every 30 seconds\n`);
+async function start() {
+  try {
+    await connectDB();
 
-  checkCooldowns();
+    app.listen(PORT, () => {
+      console.log(`\n  ⚡ Anti-Gravity Cloud Opus Tracker`);
+      console.log(`  🌐 Running at http://localhost:${PORT}`);
+      console.log(`  🤖 Telegram notifications active`);
+      console.log(`  🔔 Checking cooldowns every 30 seconds\n`);
 
-  sendTelegram(
-    `🚀 <b>Anti-Gravity Tracker Online!</b>\n\n` +
-    `Monitoring ${loadData().emails.length} email records.\n` +
-    `You'll get notified when cooldowns end.`
-  );
-});
+      checkCooldowns();
+
+      sendTelegram(
+        `🚀 <b>Anti-Gravity Tracker Online!</b>\n\n` +
+        `You'll get notified when cooldowns end.`
+      );
+    });
+  } catch (err) {
+    console.error('  ❌ Failed to start:', err.message);
+    process.exit(1);
+  }
+}
+
+start();
