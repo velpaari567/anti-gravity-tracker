@@ -1,4 +1,10 @@
 // ===========================
+// State
+// ===========================
+let currentPlatform = 'antigravity';
+const timers = {};
+
+// ===========================
 // DOM Elements
 // ===========================
 const addEmailForm = document.getElementById('addEmailForm');
@@ -9,22 +15,37 @@ const dashboard = document.getElementById('dashboard');
 const dashboardLoading = document.getElementById('dashboardLoading');
 const emptyState = document.getElementById('emptyState');
 
-// Track active countdown intervals per email
-const timers = {};
+// ===========================
+// Platform Switching
+// ===========================
+function switchPlatform(platform) {
+  currentPlatform = platform;
+
+  // Update tab UI
+  document.querySelectorAll('.platform-tab').forEach((tab) => {
+    tab.classList.toggle('active', tab.dataset.platform === platform);
+  });
+
+  // Reload dashboard for this platform
+  loadDashboard();
+}
 
 // ===========================
-// Load Dashboard on Page Load
+// Load Dashboard
 // ===========================
 document.addEventListener('DOMContentLoaded', loadDashboard);
 
 async function loadDashboard() {
   try {
-    const res = await fetch('/api/emails');
+    const res = await fetch(`/api/emails?platform=${currentPlatform}`);
     const emails = await res.json();
 
-    dashboardLoading.remove();
+    // Remove loading spinner (first time only)
+    const loader = document.getElementById('dashboardLoading');
+    if (loader) loader.remove();
 
     if (emails.length === 0) {
+      dashboard.querySelectorAll('.email-card').forEach((el) => el.remove());
       emptyState.hidden = false;
       return;
     }
@@ -32,7 +53,8 @@ async function loadDashboard() {
     emptyState.hidden = true;
     renderAllCards(emails);
   } catch (err) {
-    dashboardLoading.innerHTML = '<p style="color:var(--accent-red)">Failed to load. Is the server running?</p>';
+    const loader = document.getElementById('dashboardLoading');
+    if (loader) loader.innerHTML = '<p style="color:var(--accent-red)">Failed to load. Is the server running?</p>';
   }
 }
 
@@ -40,7 +62,6 @@ async function loadDashboard() {
 // Render All Email Cards
 // ===========================
 function renderAllCards(emails) {
-  // Clear old cards (but not the loading div)
   dashboard.querySelectorAll('.email-card').forEach((el) => el.remove());
 
   // Clear all timers
@@ -54,7 +75,7 @@ function renderAllCards(emails) {
     dashboard.appendChild(card);
 
     if (data.status === 'cooldown' && data.remainingSeconds > 0) {
-      startCardTimer(data.email, data.remainingSeconds, data.cooldownHours * 3600);
+      startCardTimer(data.email, data.platform, data.remainingSeconds, data.cooldownHours * 3600);
     }
   });
 }
@@ -65,9 +86,11 @@ function renderAllCards(emails) {
 function createCard(data) {
   const card = document.createElement('div');
   card.className = 'email-card';
-  card.id = `card-${cssId(data.email)}`;
+  card.id = `card-${cssId(data.email, data.platform)}`;
 
   const isAvailable = data.status === 'available';
+  const id = cssId(data.email, data.platform);
+  const escapedEmail = data.email.replace(/'/g, "\\'");
 
   card.innerHTML = `
     <div class="email-card-header">
@@ -76,16 +99,16 @@ function createCard(data) {
         <span class="email-card-email">${data.email}</span>
       </div>
       <div class="email-card-actions">
-        <button class="btn-mark-used" onclick="markUsed('${data.email}')">
+        <button class="btn-mark-used" onclick="markUsed('${escapedEmail}', '${data.platform}')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <polyline points="20 6 9 17 4 12"/>
           </svg>
           I Used It
         </button>
-        ${!isAvailable ? `<button class="btn-reset" onclick="resetEmail('${data.email}')" title="Reset timer">
+        ${!isAvailable ? `<button class="btn-reset" onclick="resetEmail('${escapedEmail}', '${data.platform}')" title="Reset timer">
           ↺ Reset
         </button>` : ''}
-        <button class="btn-delete" onclick="deleteEmail('${data.email}')" title="Remove email">
+        <button class="btn-delete" onclick="deleteEmail('${escapedEmail}', '${data.platform}')" title="Remove email">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
           </svg>
@@ -95,28 +118,28 @@ function createCard(data) {
 
     <div class="email-card-status">
       <div class="status-dot ${data.status}"></div>
-      <span class="status-text ${data.status}" id="status-text-${cssId(data.email)}">${isAvailable ? '✅ Cloud Opus 4.6 Thinking is Available!' : '⏳ On cooldown...'}</span>
+      <span class="status-text ${data.status}" id="status-text-${id}">${isAvailable ? '✅ Available!' : '⏳ On cooldown...'}</span>
     </div>
 
     ${!isAvailable ? `
-      <div class="email-card-timer" id="timer-${cssId(data.email)}">
+      <div class="email-card-timer" id="timer-${id}">
         <div class="timer-block">
-          <span class="timer-num" id="h-${cssId(data.email)}">00</span>
+          <span class="timer-num" id="h-${id}">00</span>
           <span class="timer-label">Hours</span>
         </div>
         <span class="timer-colon">:</span>
         <div class="timer-block">
-          <span class="timer-num" id="m-${cssId(data.email)}">00</span>
+          <span class="timer-num" id="m-${id}">00</span>
           <span class="timer-label">Min</span>
         </div>
         <span class="timer-colon">:</span>
         <div class="timer-block">
-          <span class="timer-num" id="s-${cssId(data.email)}">00</span>
+          <span class="timer-num" id="s-${id}">00</span>
           <span class="timer-label">Sec</span>
         </div>
       </div>
       <div class="timer-progress">
-        <div class="timer-progress-fill" id="prog-${cssId(data.email)}" style="width:0%"></div>
+        <div class="timer-progress-fill" id="prog-${id}" style="width:0%"></div>
       </div>
     ` : ''}
 
@@ -133,19 +156,18 @@ function createCard(data) {
 // ===========================
 // Countdown Timer per Card
 // ===========================
-function startCardTimer(email, totalSeconds, maxSeconds) {
-  const id = cssId(email);
+function startCardTimer(email, platform, totalSeconds, maxSeconds) {
+  const id = cssId(email, platform);
+  const timerKey = `${platform}::${email}`;
 
-  // Clear existing timer
-  if (timers[email]) clearInterval(timers[email]);
+  if (timers[timerKey]) clearInterval(timers[timerKey]);
 
   let remaining = totalSeconds;
 
   function tick() {
     if (remaining <= 0) {
-      clearInterval(timers[email]);
-      delete timers[email];
-      // Refresh this card to show "available"
+      clearInterval(timers[timerKey]);
+      delete timers[timerKey];
       loadDashboard();
       return;
     }
@@ -171,19 +193,19 @@ function startCardTimer(email, totalSeconds, maxSeconds) {
     remaining--;
   }
 
-  tick(); // Immediate first tick
-  timers[email] = setInterval(tick, 1000);
+  tick();
+  timers[timerKey] = setInterval(tick, 1000);
 }
 
 // ===========================
 // Mark as Used
 // ===========================
-async function markUsed(email) {
+async function markUsed(email, platform) {
   try {
     const res = await fetch('/api/emails/mark-used', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email })
+      body: JSON.stringify({ email, platform })
     });
 
     if (!res.ok) {
@@ -192,24 +214,23 @@ async function markUsed(email) {
       return;
     }
 
-    // Reload entire dashboard to refresh all cards
     loadDashboard();
   } catch (err) {
-    alert('Connection error. Please try again.');
+    alert('Connection error.');
   }
 }
 
 // ===========================
 // Reset Timer
 // ===========================
-async function resetEmail(email) {
-  if (!confirm(`Reset timer for ${email}? This will cancel the current cooldown.`)) return;
+async function resetEmail(email, platform) {
+  if (!confirm(`Reset timer for ${email}?`)) return;
 
   try {
     const res = await fetch('/api/emails/reset', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email })
+      body: JSON.stringify({ email, platform })
     });
 
     if (!res.ok) {
@@ -218,10 +239,10 @@ async function resetEmail(email) {
       return;
     }
 
-    // Clear timer if active
-    if (timers[email]) {
-      clearInterval(timers[email]);
-      delete timers[email];
+    const timerKey = `${platform}::${email}`;
+    if (timers[timerKey]) {
+      clearInterval(timers[timerKey]);
+      delete timers[timerKey];
     }
 
     loadDashboard();
@@ -233,23 +254,23 @@ async function resetEmail(email) {
 // ===========================
 // Delete Email
 // ===========================
-async function deleteEmail(email) {
-  if (!confirm(`Remove ${email} from tracking?`)) return;
+async function deleteEmail(email, platform) {
+  if (!confirm(`Remove ${email} from ${platform}?`)) return;
 
   try {
-    const res = await fetch(`/api/emails/${encodeURIComponent(email)}`, {
+    const res = await fetch(`/api/emails/${platform}/${encodeURIComponent(email)}`, {
       method: 'DELETE'
     });
 
     if (!res.ok) {
-      alert('Failed to delete email');
+      alert('Failed to delete');
       return;
     }
 
-    // Clear timer if active
-    if (timers[email]) {
-      clearInterval(timers[email]);
-      delete timers[email];
+    const timerKey = `${platform}::${email}`;
+    if (timers[timerKey]) {
+      clearInterval(timers[timerKey]);
+      delete timers[timerKey];
     }
 
     loadDashboard();
@@ -274,7 +295,7 @@ addEmailForm.addEventListener('submit', async (e) => {
     const res = await fetch('/api/emails', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, tier })
+      body: JSON.stringify({ email, tier, platform: currentPlatform })
     });
 
     const data = await res.json();
@@ -297,6 +318,6 @@ addEmailForm.addEventListener('submit', async (e) => {
 // ===========================
 // Utility
 // ===========================
-function cssId(email) {
-  return email.replace(/[^a-zA-Z0-9]/g, '_');
+function cssId(email, platform) {
+  return `${platform}_${email}`.replace(/[^a-zA-Z0-9]/g, '_');
 }

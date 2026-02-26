@@ -4,8 +4,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Anti-Gravity | Cloud Opus Tracker</title>
-  <meta name="description" content="Track your Cloud Opus 4.6 Thinking availability across all your emails.">
+  <title>Anti-Gravity | Cloud Opus & Google Flow Tracker</title>
+  <meta name="description"
+    content="Track your Cloud Opus 4.6 Thinking and Google Flow availability across all your emails.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -44,10 +45,24 @@
         </div>
         <div class="logo-text">
           <h1>Anti-Gravity</h1>
-          <span class="logo-subtitle">Cloud Opus 4.6 Thinking Tracker</span>
+          <span class="logo-subtitle">AI Usage Tracker</span>
         </div>
       </div>
     </header>
+
+    <!-- Platform Tabs -->
+    <div class="platform-tabs">
+      <button class="platform-tab active" data-platform="antigravity" onclick="switchPlatform('antigravity')">
+        <span class="tab-icon">⚡</span>
+        <span class="tab-label">Anti-Gravity</span>
+        <span class="tab-sub">Cloud Opus 4.6</span>
+      </button>
+      <button class="platform-tab" data-platform="googleflow" onclick="switchPlatform('googleflow')">
+        <span class="tab-icon">🌊</span>
+        <span class="tab-label">Google Flow</span>
+        <span class="tab-sub">AI Assistant</span>
+      </button>
+    </div>
 
     <!-- How to Use Guide -->
     <div class="guide-card">
@@ -63,42 +78,38 @@
           <div class="guide-step">
             <span class="step-num">1</span>
             <div>
-              <strong>Use Cloud Opus normally</strong>
-              <p>Open Anti-Gravity and use Cloud Opus 4.6 Thinking with any of your emails as usual.</p>
+              <strong>Use the AI platform normally</strong>
+              <p>Use Cloud Opus or Google Flow with any of your emails as usual.</p>
             </div>
           </div>
           <div class="guide-step">
             <span class="step-num">2</span>
             <div>
               <strong>Wait for the limit popup</strong>
-              <p>Keep using until you see the popup: <em>"Your free daily limit has been reached"</em> or <em>"Opus is
-                  temporarily unavailable"</em>.</p>
+              <p>Keep using until you see: <em>"Your free daily limit has been reached"</em> or similar.</p>
             </div>
           </div>
           <div class="guide-step">
             <span class="step-num">3</span>
             <div>
               <strong>Click "I Used It" here</strong>
-              <p>Come to this website and click the <strong>"I Used It"</strong> button on that email. The cooldown
-                timer starts immediately.</p>
+              <p>Select the right platform tab, then click <strong>"I Used It"</strong> on that email.</p>
             </div>
           </div>
           <div class="guide-step">
             <span class="step-num">4</span>
             <div>
               <strong>Check back anytime</strong>
-              <p>Visit this page anytime to see how long until each email is available again. Timers persist even after
-                closing the browser.</p>
+              <p>Visit this page to see timers. You'll also get a <strong>Telegram notification</strong> when it's
+                available!</p>
             </div>
           </div>
         </div>
         <div class="guide-tip">
-          💡 <strong>Tip:</strong> Clicked "I Used It" by mistake? Use the <strong>↺ Reset</strong> button to cancel the
-          timer.
+          💡 <strong>Tip:</strong> Clicked by mistake? Use the <strong>↺ Reset</strong> button to cancel the timer.
         </div>
       </div>
     </div>
-
 
     <!-- Add Email Section -->
     <div class="add-email-card">
@@ -133,7 +144,6 @@
         <div class="spinner-large"></div>
         <p>Loading your emails...</p>
       </div>
-      <!-- Email cards will be rendered here by JS -->
     </div>
 
     <!-- Empty State -->
@@ -143,13 +153,13 @@
         <rect x="2" y="4" width="20" height="16" rx="2" />
         <path d="M22 4L12 13L2 4" />
       </svg>
-      <p>No emails added yet.</p>
+      <p>No emails added for this platform yet.</p>
       <span>Add your first email above to start tracking.</span>
     </div>
 
     <!-- Footer -->
     <footer class="footer">
-      <p>Built for Anti-Gravity Users &bull; Cloud Opus 4.6 Tracker</p>
+      <p>Built for Anti-Gravity Users &bull; AI Usage Tracker</p>
     </footer>
   </div>
 

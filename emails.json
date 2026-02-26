@@ -2,15 +2,17 @@
   "emails": [
     {
       "email": "a.b.dworkskk@gmail.com",
+      "platform": "antigravity",
       "tier": "pro",
       "cooldownHours": 2,
       "dailyLimit": 50,
       "lastMarkedUsed": null,
-      "usesToday": 3,
-      "lastResetDate": "2026-02-26"
+      "usesToday": 0,
+      "lastResetDate": null
     },
     {
       "email": "connectwithmreditor@gmail.com",
+      "platform": "antigravity",
       "tier": "pro",
       "cooldownHours": 2,
       "dailyLimit": 50,
@@ -20,6 +22,7 @@
     },
     {
       "email": "am451086@gmail.com",
+      "platform": "antigravity",
       "tier": "pro",
       "cooldownHours": 2,
       "dailyLimit": 50,
@@ -29,6 +32,7 @@
     },
     {
       "email": "tempomailis001@gmail.com",
+      "platform": "antigravity",
       "tier": "free",
       "cooldownHours": 8,
       "dailyLimit": 5,
@@ -38,6 +42,57 @@
     },
     {
       "email": "aiworkflowabd@gmail.com",
+      "platform": "antigravity",
+      "tier": "free",
+      "cooldownHours": 8,
+      "dailyLimit": 5,
+      "lastMarkedUsed": null,
+      "usesToday": 0,
+      "lastResetDate": null
+    },
+    {
+      "email": "a.b.dworkskk@gmail.com",
+      "platform": "googleflow",
+      "tier": "pro",
+      "cooldownHours": 2,
+      "dailyLimit": 50,
+      "lastMarkedUsed": null,
+      "usesToday": 0,
+      "lastResetDate": null
+    },
+    {
+      "email": "connectwithmreditor@gmail.com",
+      "platform": "googleflow",
+      "tier": "pro",
+      "cooldownHours": 2,
+      "dailyLimit": 50,
+      "lastMarkedUsed": null,
+      "usesToday": 0,
+      "lastResetDate": null
+    },
+    {
+      "email": "am451086@gmail.com",
+      "platform": "googleflow",
+      "tier": "pro",
+      "cooldownHours": 2,
+      "dailyLimit": 50,
+      "lastMarkedUsed": null,
+      "usesToday": 0,
+      "lastResetDate": null
+    },
+    {
+      "email": "tempomailis001@gmail.com",
+      "platform": "googleflow",
+      "tier": "free",
+      "cooldownHours": 8,
+      "dailyLimit": 5,
+      "lastMarkedUsed": null,
+      "usesToday": 0,
+      "lastResetDate": null
+    },
+    {
+      "email": "aiworkflowabd@gmail.com",
+      "platform": "googleflow",
       "tier": "free",
       "cooldownHours": 8,
       "dailyLimit": 5,

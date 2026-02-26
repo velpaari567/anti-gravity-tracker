@@ -17,6 +17,12 @@ const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID || '';
 // Track which emails we already sent notifications for (to avoid spam)
 const notifiedEmails = new Set();
 
+// Platform display names
+const PLATFORM_NAMES = {
+  antigravity: 'Anti-Gravity Cloud Opus',
+  googleflow: 'Google Flow'
+};
+
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -45,13 +51,13 @@ function calculateStatus(record) {
   record = resetDailyIfNeeded(record);
   const now = Date.now();
 
-  // Never used yet
   if (!record.lastMarkedUsed) {
     return {
       email: record.email,
+      platform: record.platform,
       tier: record.tier,
       status: 'available',
-      message: 'Cloud Opus 4.6 Thinking is available!',
+      message: `${PLATFORM_NAMES[record.platform] || record.platform} is available!`,
       cooldownHours: record.cooldownHours,
       dailyLimit: record.dailyLimit,
       usesToday: record.usesToday,
@@ -65,12 +71,12 @@ function calculateStatus(record) {
   const remainingMs = availableAt - now;
 
   if (remainingMs > 0) {
-    // Still in cooldown
     return {
       email: record.email,
+      platform: record.platform,
       tier: record.tier,
       status: 'cooldown',
-      message: 'Cloud Opus is on cooldown.',
+      message: 'On cooldown.',
       cooldownHours: record.cooldownHours,
       dailyLimit: record.dailyLimit,
       usesToday: record.usesToday,
@@ -79,12 +85,12 @@ function calculateStatus(record) {
     };
   }
 
-  // Cooldown passed
   return {
     email: record.email,
+    platform: record.platform,
     tier: record.tier,
     status: 'available',
-    message: 'Cloud Opus 4.6 Thinking is available!',
+    message: `${PLATFORM_NAMES[record.platform] || record.platform} is available!`,
     cooldownHours: record.cooldownHours,
     dailyLimit: record.dailyLimit,
     usesToday: record.usesToday,
@@ -92,10 +98,17 @@ function calculateStatus(record) {
   };
 }
 
+// Unique key for notification tracking
+function notifKey(email, platform) {
+  return `${platform}::${email}`;
+}
+
 // ===========================
 // Telegram Helper
 // ===========================
 function sendTelegram(message) {
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) return Promise.resolve(false);
+
   const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
   const payload = JSON.stringify({
     chat_id: TELEGRAM_CHAT_ID,
@@ -111,7 +124,7 @@ function sendTelegram(message) {
     }
   };
 
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const req = https.request(url, options, (res) => {
       let body = '';
       res.on('data', (c) => body += c);
@@ -126,7 +139,7 @@ function sendTelegram(message) {
       });
     });
     req.on('error', (err) => {
-      console.error(`  ❌ Telegram request failed:`, err.message);
+      console.error(`  ❌ Telegram failed:`, err.message);
       resolve(false);
     });
     req.write(payload);
@@ -141,62 +154,64 @@ function checkCooldowns() {
   const data = loadData();
 
   data.emails.forEach((record) => {
-    if (!record.lastMarkedUsed) return; // Not on cooldown
+    if (!record.lastMarkedUsed) return;
 
     const status = calculateStatus(record);
+    const key = notifKey(record.email, record.platform);
 
-    if (status.status === 'available' && !notifiedEmails.has(record.email)) {
-      // Cooldown just ended — send notification!
-      notifiedEmails.add(record.email);
+    if (status.status === 'available' && !notifiedEmails.has(key)) {
+      notifiedEmails.add(key);
 
       const tierEmoji = record.tier === 'pro' ? '⭐' : '🆓';
-      const message =
-        `✅ <b>Cloud Opus Available!</b>\n\n` +
+      const platName = PLATFORM_NAMES[record.platform] || record.platform;
+      sendTelegram(
+        `✅ <b>${platName} Available!</b>\n\n` +
         `${tierEmoji} <b>${record.email}</b>\n` +
+        `Platform: ${platName}\n` +
         `Tier: ${record.tier.toUpperCase()}\n\n` +
-        `Cloud Opus 4.6 Thinking is now available again! 🚀\n` +
-        `Go use it before the next cooldown.`;
-
-      sendTelegram(message);
+        `Ready to use again! 🚀`
+      );
     } else if (status.status === 'cooldown') {
-      // Still on cooldown — make sure we can notify when it ends
-      notifiedEmails.delete(record.email);
+      notifiedEmails.delete(key);
     }
   });
 }
 
-// Run cooldown checker every 30 seconds
 setInterval(checkCooldowns, 30 * 1000);
 
 // ===========================
 // API Routes
 // ===========================
 
-// GET all emails and their status
+// GET emails by platform
 app.get('/api/emails', (req, res) => {
+  const platform = req.query.platform || 'antigravity';
   const data = loadData();
-  const results = data.emails.map((record) => calculateStatus(record));
+  const filtered = data.emails.filter((r) => r.platform === platform);
+  const results = filtered.map((record) => calculateStatus(record));
   res.json(results);
 });
 
 // POST add a new email
 app.post('/api/emails', (req, res) => {
-  const { email, tier } = req.body;
+  const { email, tier, platform } = req.body;
   if (!email || !email.trim()) {
     return res.status(400).json({ error: 'Email is required' });
   }
 
+  const plat = platform || 'antigravity';
   const data = loadData();
   const exists = data.emails.find(
-    (e) => e.email.toLowerCase() === email.trim().toLowerCase()
+    (e) => e.email.toLowerCase() === email.trim().toLowerCase() && e.platform === plat
   );
   if (exists) {
-    return res.status(409).json({ error: 'Email already exists' });
+    return res.status(409).json({ error: 'Email already exists for this platform' });
   }
 
   const tierValue = tier === 'pro' ? 'pro' : 'free';
   const newRecord = {
     email: email.trim().toLowerCase(),
+    platform: plat,
     tier: tierValue,
     cooldownHours: tierValue === 'pro' ? 2 : 8,
     dailyLimit: tierValue === 'pro' ? 50 : 5,
@@ -207,18 +222,18 @@ app.post('/api/emails', (req, res) => {
 
   data.emails.push(newRecord);
   saveData(data);
-
   res.json(calculateStatus(newRecord));
 });
 
-// POST mark an email as "just used Cloud Opus"
+// POST mark as used
 app.post('/api/emails/mark-used', (req, res) => {
-  const { email } = req.body;
+  const { email, platform } = req.body;
   if (!email) return res.status(400).json({ error: 'Email is required' });
 
+  const plat = platform || 'antigravity';
   const data = loadData();
   const record = data.emails.find(
-    (e) => e.email.toLowerCase() === email.trim().toLowerCase()
+    (e) => e.email.toLowerCase() === email.trim().toLowerCase() && e.platform === plat
   );
   if (!record) return res.status(404).json({ error: 'Email not found' });
 
@@ -227,30 +242,32 @@ app.post('/api/emails/mark-used', (req, res) => {
   record.usesToday += 1;
   saveData(data);
 
-  // Reset notification flag so we notify when cooldown ends
-  notifiedEmails.delete(email.toLowerCase());
+  const key = notifKey(email.toLowerCase(), plat);
+  notifiedEmails.delete(key);
 
-  // Send Telegram that cooldown started
   const tierEmoji = record.tier === 'pro' ? '⭐' : '🆓';
+  const platName = PLATFORM_NAMES[plat] || plat;
   const hours = record.cooldownHours;
   sendTelegram(
     `⏳ <b>Cooldown Started</b>\n\n` +
     `${tierEmoji} <b>${record.email}</b>\n` +
+    `Platform: ${platName}\n` +
     `Cooldown: ${hours} hours\n` +
-    `Available again at: ${new Date(Date.now() + hours * 3600000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST`
+    `Available at: ${new Date(Date.now() + hours * 3600000).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST`
   );
 
   res.json(calculateStatus(record));
 });
 
-// POST reset timer for an email (undo "I Used It")
+// POST reset
 app.post('/api/emails/reset', (req, res) => {
-  const { email } = req.body;
+  const { email, platform } = req.body;
   if (!email) return res.status(400).json({ error: 'Email is required' });
 
+  const plat = platform || 'antigravity';
   const data = loadData();
   const record = data.emails.find(
-    (e) => e.email.toLowerCase() === email.trim().toLowerCase()
+    (e) => e.email.toLowerCase() === email.trim().toLowerCase() && e.platform === plat
   );
   if (!record) return res.status(404).json({ error: 'Email not found' });
 
@@ -258,24 +275,23 @@ app.post('/api/emails/reset', (req, res) => {
   record.usesToday = Math.max(0, record.usesToday - 1);
   saveData(data);
 
-  // Clear notification tracking
-  notifiedEmails.delete(email.toLowerCase());
-
+  notifiedEmails.delete(notifKey(email.toLowerCase(), plat));
   res.json(calculateStatus(record));
 });
 
-// DELETE remove an email
-app.delete('/api/emails/:email', (req, res) => {
+// DELETE
+app.delete('/api/emails/:platform/:email', (req, res) => {
   const emailParam = decodeURIComponent(req.params.email).toLowerCase();
+  const plat = req.params.platform;
   const data = loadData();
   const idx = data.emails.findIndex(
-    (e) => e.email.toLowerCase() === emailParam
+    (e) => e.email.toLowerCase() === emailParam && e.platform === plat
   );
   if (idx === -1) return res.status(404).json({ error: 'Email not found' });
 
   data.emails.splice(idx, 1);
   saveData(data);
-  notifiedEmails.delete(emailParam);
+  notifiedEmails.delete(notifKey(emailParam, plat));
   res.json({ success: true });
 });
 
@@ -285,17 +301,15 @@ app.delete('/api/emails/:email', (req, res) => {
 app.listen(PORT, () => {
   console.log(`\n  ⚡ Anti-Gravity Cloud Opus Tracker`);
   console.log(`  🌐 Running at http://localhost:${PORT}`);
-  console.log(`  📧 ${loadData().emails.length} emails loaded`);
+  console.log(`  📧 ${loadData().emails.length} email records loaded`);
   console.log(`  🤖 Telegram notifications active`);
   console.log(`  🔔 Checking cooldowns every 30 seconds\n`);
 
-  // Run initial check
   checkCooldowns();
 
-  // Send startup message
   sendTelegram(
     `🚀 <b>Anti-Gravity Tracker Online!</b>\n\n` +
-    `Monitoring ${loadData().emails.length} emails.\n` +
-    `You'll get notified when Cloud Opus becomes available.`
+    `Monitoring ${loadData().emails.length} email records.\n` +
+    `You'll get notified when cooldowns end.`
   );
 });
